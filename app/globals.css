@@ -953,15 +953,25 @@ html {
     font-size: 0.875rem;
   }
   
-  /* Ensure buttons have minimum touch target */
-  button {
-    min-height: 44px;
-    min-width: 44px;
-  }
-  
   /* Compact header adjustments */
   header {
     font-size: 0.875rem;
+  }
+}
+
+/* Minimum touch target wherever the mobile layout is used by touch */
+@media (max-width: 400px), (max-width: 1023.98px) and (pointer: coarse) {
+  button,
+  input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+
+  button {
+    min-width: 44px;
+  }
+
+  label:has(> input[type="checkbox"]) {
+    min-height: 44px;
   }
 }
 
