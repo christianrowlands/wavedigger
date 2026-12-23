@@ -526,7 +526,7 @@ export default function MapView({
       
       {/* Map Style Selector */}
       {mapboxToken && (
-        <div className="absolute bottom-24 right-4 lg:top-4 lg:bottom-auto lg:right-auto lg:left-4 z-40">
+        <div className="absolute bottom-24 short:bottom-[4.5rem] right-4 lg:top-4 lg:bottom-auto lg:right-auto lg:left-4 z-40">
           <div className="relative map-style-selector">
             <button
               onClick={() => setShowStyleMenu(!showStyleMenu)}
@@ -542,14 +542,14 @@ export default function MapView({
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
               </svg>
-              <span className="text-sm font-medium hidden sm:block" style={{ color: 'var(--text-primary)' }}>
+              <span className="text-sm font-medium hidden sm:block short:hidden" style={{ color: 'var(--text-primary)' }}>
                 {MAP_STYLES[currentStyle].name}
               </span>
             </button>
             
             {showStyleMenu && (
               <div 
-                className="absolute right-full bottom-0 mr-2 lg:bottom-auto lg:top-full lg:left-0 lg:right-auto lg:mr-0 lg:mt-2 glass-card rounded-lg overflow-hidden animate-fadeIn z-[35]"
+                className="absolute right-full bottom-0 mr-2 lg:bottom-auto lg:top-full lg:left-0 lg:right-auto lg:mr-0 lg:mt-2 glass-card rounded-lg overflow-hidden short:max-h-[calc(100dvh-8.5rem)] short:overflow-y-auto animate-fadeIn z-[35]"
                 style={{
                   background: 'var(--bg-secondary)',
                   border: '1px solid var(--border-primary)',

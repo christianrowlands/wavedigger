@@ -233,12 +233,12 @@ export default function BSSIDSearch({
           {isLoadingFromUrl || isLoading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              <span className="hidden sm:inline ml-2">Searching</span>
+              <span className="hidden sm:inline short:hidden ml-2">Searching</span>
             </>
           ) : (
             <>
               <Search className="h-4 w-4" />
-              <span className="hidden sm:inline ml-2">Search</span>
+              <span className="hidden sm:inline short:hidden ml-2">Search</span>
             </>
           )}
         </button>

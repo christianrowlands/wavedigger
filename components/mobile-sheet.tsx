@@ -26,6 +26,7 @@ type SheetState = 'closed' | 'peek' | 'full';
 // Sheet positions
 const SHEET_CLOSED_HEIGHT = 60;
 const SHEET_PEEK_HEIGHT = 350;
+const SHEET_MIN_PEEK_HEIGHT = 160;
 const SHEET_MIN_HEIGHT = 50;
 const SHEET_TOP_OFFSET = 80; // Space to leave for search UI
 
@@ -69,6 +70,11 @@ export default function MobileSheet({
   // Calculate max height based on window size
   const getMaxHeight = () => {
     return window.innerHeight - SHEET_TOP_OFFSET;
+  };
+
+  // Keep the peek state below the full height on short screens (landscape phones)
+  const getPeekHeight = () => {
+    return Math.min(SHEET_PEEK_HEIGHT, Math.max(SHEET_MIN_PEEK_HEIGHT, getMaxHeight() - 100));
   };
 
   // Handle drag start - moved to drag handle element
@@ -116,6 +122,7 @@ export default function MobileSheet({
     }
     
     const maxHeight = getMaxHeight();
+    const peekHeight = getPeekHeight();
     const currentHeight = sheetHeight;
     const dragDistance = currentHeight - startHeight;
     // eslint-disable-next-line react-hooks/purity -- Date.now() in event handlers is legitimate
@@ -130,16 +137,16 @@ export default function MobileSheet({
     let targetHeight = sheetHeight;
     
     if (sheetState === 'closed') {
-      const peekThreshold = (SHEET_PEEK_HEIGHT - SHEET_CLOSED_HEIGHT) * threshold;
+      const peekThreshold = (peekHeight - SHEET_CLOSED_HEIGHT) * threshold;
       if (dragDistance > peekThreshold || velocity > 0.5) {
         targetState = 'peek';
-        targetHeight = SHEET_PEEK_HEIGHT;
+        targetHeight = peekHeight;
       } else {
         targetHeight = SHEET_CLOSED_HEIGHT;
       }
     } else if (sheetState === 'peek') {
-      const upThreshold = (maxHeight - SHEET_PEEK_HEIGHT) * threshold;
-      const downThreshold = (SHEET_PEEK_HEIGHT - SHEET_CLOSED_HEIGHT) * threshold;
+      const upThreshold = (maxHeight - peekHeight) * threshold;
+      const downThreshold = (peekHeight - SHEET_CLOSED_HEIGHT) * threshold;
       
       if (dragDistance > upThreshold || velocity > 0.5) {
         targetState = 'full';
@@ -148,10 +155,10 @@ export default function MobileSheet({
         targetState = 'closed';
         targetHeight = SHEET_CLOSED_HEIGHT;
       } else {
-        targetHeight = SHEET_PEEK_HEIGHT;
+        targetHeight = peekHeight;
       }
     } else if (sheetState === 'full') {
-      const peekThreshold = (maxHeight - SHEET_PEEK_HEIGHT) * threshold;
+      const peekThreshold = (maxHeight - peekHeight) * threshold;
       if (dragDistance < -peekThreshold || velocity < -0.5) {
         // Determine if we should go to peek or closed based on drag distance
         if (dragDistance < -(maxHeight - SHEET_CLOSED_HEIGHT) * 0.5) {
@@ -159,7 +166,7 @@ export default function MobileSheet({
           targetHeight = SHEET_CLOSED_HEIGHT;
         } else {
           targetState = 'peek';
-          targetHeight = SHEET_PEEK_HEIGHT;
+          targetHeight = peekHeight;
         }
       } else {
         targetHeight = maxHeight;
@@ -183,7 +190,7 @@ export default function MobileSheet({
     
     switch (sheetState) {
       case 'closed':
-        setSheetHeight(SHEET_PEEK_HEIGHT);
+        setSheetHeight(getPeekHeight());
         setSheetState('peek');
         break;
       case 'peek':
@@ -201,7 +208,7 @@ export default function MobileSheet({
   return (
     <div 
       ref={sheetRef}
-      className={`fixed bottom-0 left-0 right-0 lg:hidden ${isDragging ? '' : 'transition-all duration-300 ease-out'} ${sheetState === 'full' ? 'z-50' : 'z-40'}`}
+      className={`fixed bottom-0 left-0 right-0 short:left-[23rem] lg:hidden ${isDragging ? '' : 'transition-all duration-300 ease-out'} ${sheetState === 'full' ? 'z-50' : 'z-40'}`}
       style={{
         height: `${sheetHeight}px`,
         transform: 'translateY(0)',

@@ -785,7 +785,7 @@ function HomeContent() {
         borderColor: 'var(--border-primary)',
         boxShadow: '0 4px 20px 0 rgba(147, 129, 255, 0.15), 0 2px 10px 0 rgba(34, 211, 238, 0.12)'
       }}>
-        <div className="px-3 sm:px-6 lg:px-12 py-3 sm:py-4">
+        <div className="px-3 sm:px-6 lg:px-12 py-3 sm:py-4 short:py-1">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 sm:gap-3 mr-2 sm:mr-4">
               <Image
@@ -1366,16 +1366,18 @@ function HomeContent() {
 
         {/* Map */}
         <div className="flex-1 relative mobile-no-overscroll" style={{ cursor: activeTab === 'location' ? 'crosshair' : undefined }}>
-          <MapView
-            markers={markers}
-            onMarkerClick={handleMarkerClick}
-            selectedMarker={selectedMarker}
-            mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
-            flyToLocation={flyToLocation}
-            onFlyToComplete={() => setFlyToLocation(null)}
-            onMapClick={handleMapClick}
-            clickedLocation={clickedLocation}
-          />
+          <div className="absolute inset-0 short:left-[23rem]">
+            <MapView
+              markers={markers}
+              onMarkerClick={handleMarkerClick}
+              selectedMarker={selectedMarker}
+              mapboxToken={process.env.NEXT_PUBLIC_MAPBOX_TOKEN}
+              flyToLocation={flyToLocation}
+              onFlyToComplete={() => setFlyToLocation(null)}
+              onMapClick={handleMapClick}
+              clickedLocation={clickedLocation}
+            />
+          </div>
           
           {/* Location search mode indicator */}
           {activeTab === 'location' && !locationSearch.isSearching && !clickedLocation && (
@@ -1450,8 +1452,8 @@ function HomeContent() {
           )}
           
           {/* Mobile Search Bar - Floating on top of map */}
-          <div className="lg:hidden absolute top-2 left-2 right-2 z-30">
-            <div className="glass-card rounded-xl p-2 shadow-lg" style={{
+          <div className="lg:hidden absolute top-2 left-2 right-2 z-30 short:bottom-2 short:right-auto short:w-[22rem] short:pointer-events-none">
+            <div className="glass-card rounded-xl p-2 shadow-lg pointer-events-auto short:max-h-full short:overflow-y-auto" style={{
               background: 'var(--bg-secondary)',
               border: '1px solid var(--border-primary)'
             }}>
