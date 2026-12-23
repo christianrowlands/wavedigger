@@ -4,6 +4,8 @@ import React from 'react';
 import BSSIDSearch from '@/components/bssid-search';
 import MultiBSSIDSearch from '@/components/bssid-search-multi';
 import LocationSearch from '@/components/location-search';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import type { LocationSearchState } from '@/hooks/use-location-search';
 import CellTowerSearch from '@/components/cell-tower-search';
 import NrCellTowerSearch from '@/components/nr-cell-tower-search';
 import { ToggleLeft, ToggleRight, Search, MapPin, AlertCircle, Signal } from 'lucide-react';
@@ -18,7 +20,6 @@ interface SearchControlsProps {
   onManualSearchResult?: (result: BSSIDSearchResult) => void;
   onSearchResults: (results: BSSIDSearchResult[]) => void;
   onSurroundingResults?: (results: BSSIDSearchResult[]) => void;
-  onLocationSearchResults?: (results: BSSIDSearchResult[]) => void;
   onCellTowerSearchResults?: (results: CellTowerSearchResult[]) => void;
   onNrCellTowerSearchResults?: (results: NrCellTowerSearchResult[], searchParams?: { mcc: number; mnc: number; tac: number; nci: string; returnAll: boolean }) => void;
   compact?: boolean;
@@ -26,10 +27,7 @@ interface SearchControlsProps {
   urlBssid?: string | null;
   activeTab?: 'bssid' | 'location' | 'celltower';
   onTabChange?: (tab: 'bssid' | 'location' | 'celltower') => void;
-  onLocationSearchStart?: () => void;
-  onLocationSearchEnd?: () => void;
-  isLocationSearching?: boolean;
-  clickedLocation?: { latitude: number; longitude: number } | null;
+  locationSearch: LocationSearchState;
   selectedTowerParams?: { mcc: string; mnc: string; tac: string; cellId: string } | null;
   selectedNrTowerParams?: { mcc: string; mnc: string; tac: string; nci: string } | null;
   hasUrlLoadedTowerResults?: boolean;
@@ -44,7 +42,6 @@ export default function SearchControls({
   onManualSearchResult,
   onSearchResults,
   onSurroundingResults,
-  onLocationSearchResults,
   onCellTowerSearchResults,
   onNrCellTowerSearchResults,
   compact = false,
@@ -52,10 +49,7 @@ export default function SearchControls({
   urlBssid = null,
   activeTab = 'bssid',
   onTabChange,
-  onLocationSearchStart,
-  onLocationSearchEnd,
-  isLocationSearching = false,
-  clickedLocation,
+  locationSearch,
   selectedTowerParams,
   selectedNrTowerParams,
   hasUrlLoadedTowerResults = false,
@@ -143,18 +137,6 @@ export default function SearchControls({
     // Mobile compact mode with tab pills
     return (
       <div className="space-y-2">
-        {/* Hidden LocationSearch component to handle search logic */}
-        {activeTab === 'location' && (
-          <div style={{ display: 'none' }}>
-            <LocationSearch 
-              onSearchResults={onLocationSearchResults || onSearchResults}
-              onSearchStart={onLocationSearchStart}
-              onSearchEnd={onLocationSearchEnd}
-              isSearching={isLocationSearching}
-              clickedLocation={clickedLocation}
-            />
-          </div>
-        )}
         {/* Compact tab pills - 3 tabs */}
         <div className="flex gap-1 p-1 rounded-lg" style={{ backgroundColor: 'var(--bg-tertiary)' }}>
           <button
@@ -230,7 +212,7 @@ export default function SearchControls({
         ) : activeTab === 'location' ? (
           <div className="space-y-2 animate-fadeIn">
             {/* Show search progress when searching */}
-            {isLocationSearching ? (
+            {locationSearch.isSearching ? (
               <div className="flex items-center gap-2 p-3 rounded-lg animate-pulse" style={{ 
                 backgroundColor: 'var(--bg-tertiary)',
                 border: '1px solid var(--border-secondary)'
@@ -243,6 +225,12 @@ export default function SearchControls({
               </div>
             ) : (
               <>
+                {locationSearch.error && (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>{locationSearch.error}</AlertDescription>
+                  </Alert>
+                )}
                 <div className="flex items-start gap-2 p-3 rounded-lg" style={{ 
                   backgroundColor: 'var(--bg-tertiary)',
                   border: '1px solid var(--border-secondary)'
@@ -373,13 +361,7 @@ export default function SearchControls({
         </TabsContent>
         
         <TabsContent value="location">
-          <LocationSearch 
-            onSearchResults={onLocationSearchResults || onSearchResults}
-            onSearchStart={onLocationSearchStart}
-            onSearchEnd={onLocationSearchEnd}
-            isSearching={isLocationSearching}
-            clickedLocation={clickedLocation}
-          />
+          <LocationSearch {...locationSearch} />
         </TabsContent>
         
         <TabsContent value="celltower">

@@ -1,129 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
 import { MapPin, Loader2, AlertCircle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { useAnalytics } from '@/hooks/use-analytics';
-import type { BSSIDSearchResult } from '@/types';
+import type { LocationSearchState } from '@/hooks/use-location-search';
 
-interface LocationSearchProps {
-  onSearchResults: (results: BSSIDSearchResult[]) => void;
-  onSearchStart?: () => void;
-  onSearchEnd?: () => void;
-  isSearching?: boolean;
-  clickedLocation?: { latitude: number; longitude: number } | null;
-}
-
-export default function LocationSearch({ 
-  onSearchResults, 
-  onSearchStart,
-  onSearchEnd,
-  isSearching = false,
-  clickedLocation
-}: LocationSearchProps) {
-  const [error, setError] = useState<string | null>(null);
-  const [searchStats, setSearchStats] = useState<{
-    count: number;
-    totalFound: number;
-    center: { latitude: number; longitude: number };
-    maxDistance: number;
-  } | null>(null);
-  const [searchProgress, setSearchProgress] = useState<string | null>(null);
-  
-  const { trackLocationSearch, trackSearchError } = useAnalytics();
-
-  const performLocationSearch = React.useCallback(async (latitude: number, longitude: number) => {
-    setError(null);
-    setSearchStats(null);
-    setSearchProgress('Finding nearby access points...');
-    onSearchStart?.();
-    
-    try {
-      // Step 1: Use spiral tile search to find initial APs
-      const tileResponse = await fetch('/api/tile-search', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ 
-          latitude, 
-          longitude,
-          maxAttempts: 20 // Spiral search up to 20 tiles
-        }),
-      });
-      
-      const tileData = await tileResponse.json();
-      
-      if (!tileResponse.ok || !tileData.closestBSSID) {
-        const errorMessage = tileData.message || 'No access points found in this area. Try a different location.';
-        setError(errorMessage);
-        trackSearchError(errorMessage, 'location');
-        onSearchEnd?.();
-        return;
-      }
-      
-      if (tileData.tilesSearched) {
-      }
-      setSearchProgress('Refining search area...');
-      
-      // Step 2: Use WLOC refinement to find all nearby APs
-      const proximityResponse = await fetch('/api/proximity-search', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          seedBSSID: tileData.closestBSSID,
-          targetLat: latitude,
-          targetLng: longitude,
-          maxDistance: 5000
-        }),
-      });
-      
-      const proximityData = await proximityResponse.json();
-      
-      if (proximityResponse.ok && proximityData.results && proximityData.results.length > 0) {
-        // Display the refined results
-        setSearchStats({
-          count: proximityData.count,
-          totalFound: proximityData.totalFound || proximityData.count,
-          center: proximityData.center,
-          maxDistance: proximityData.maxDistance || 5000
-        });
-        setSearchProgress(null);
-        onSearchResults(proximityData.results);
-        
-        // Track successful location search
-        trackLocationSearch(proximityData.count, latitude, longitude);
-      } else {
-        setError('Unable to find nearby access points. Please try a different location.');
-      }
-      
-      onSearchEnd?.();
-      
-    } catch (err) {
-      console.error('Location search error:', err);
-      setError('Network error. Please try again.');
-      trackSearchError('Network error', 'location');
-      setSearchProgress(null);
-      onSearchEnd?.();
-    }
-  }, [onSearchStart, onSearchEnd, onSearchResults, trackLocationSearch, trackSearchError]);
-
-  // Keep a ref so the effect only re-fires when clickedLocation changes,
-  // not when performLocationSearch gets a new identity.
-  const performLocationSearchRef = React.useRef(performLocationSearch);
-  React.useEffect(() => {
-    performLocationSearchRef.current = performLocationSearch;
-  }, [performLocationSearch]);
-
-  // Handle location search when clickedLocation changes
-  React.useEffect(() => {
-    if (!clickedLocation) return;
-
-    performLocationSearchRef.current(clickedLocation.latitude, clickedLocation.longitude);
-  }, [clickedLocation]);
-
+export default function LocationSearch({ isSearching, progress, stats, error }: LocationSearchState) {
   return (
     <div className="w-full space-y-4">
       <div className="p-3 rounded-lg animate-fadeIn" style={{
@@ -159,35 +40,35 @@ export default function LocationSearch({
         <div className="flex items-center gap-2 p-3 rounded-lg glass-card animate-pulse">
           <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--color-primary-500)' }} />
           <span className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {searchProgress || 'Searching for nearby access points...'}
+            {progress || 'Searching for nearby access points...'}
           </span>
         </div>
       )}
       
-      {searchStats && !isSearching && (
+      {stats && !isSearching && (
         <div className="p-3 rounded-lg gradient-card-2 animate-slideIn">
-          {searchStats.count > 0 ? (
+          {stats.count > 0 ? (
             <>
               <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                Found {searchStats.count} access points within {(searchStats.maxDistance / 1000).toFixed(1)}km
+                Found {stats.count} access points within {(stats.maxDistance / 1000).toFixed(1)}km
               </p>
               <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                Near {searchStats.center.latitude.toFixed(4)}, {searchStats.center.longitude.toFixed(4)}
+                Near {stats.center.latitude.toFixed(4)}, {stats.center.longitude.toFixed(4)}
               </p>
-              {searchStats.totalFound > searchStats.count && (
+              {stats.totalFound > stats.count && (
                 <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>
-                  ({searchStats.totalFound} total found, filtered by distance)
+                  ({stats.totalFound} total found, filtered by distance)
                 </p>
               )}
             </>
           ) : (
             <>
               <p className="text-sm font-medium" style={{ color: 'var(--color-warning)' }}>
-                No access points within {(searchStats.maxDistance / 1000).toFixed(1)}km
+                No access points within {(stats.maxDistance / 1000).toFixed(1)}km
               </p>
               <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                {searchStats.totalFound > 0 
-                  ? `Found ${searchStats.totalFound} APs but all are further than ${(searchStats.maxDistance / 1000).toFixed(1)}km away`
+                {stats.totalFound > 0 
+                  ? `Found ${stats.totalFound} APs but all are further than ${(stats.maxDistance / 1000).toFixed(1)}km away`
                   : 'No access points found in this area'}
               </p>
               <p className="text-xs mt-1" style={{ color: 'var(--text-tertiary)' }}>

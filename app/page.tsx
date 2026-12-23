@@ -16,6 +16,7 @@ import ShareButton from '@/components/share-button';
 import CopyButton from '@/components/copy-button';
 import { useShareUrl } from '@/hooks/use-share-url';
 import { useAnalytics } from '@/hooks/use-analytics';
+import { useLocationSearch } from '@/hooks/use-location-search';
 import { AnalyticsEvents } from '@/lib/analytics';
 import { formatBSSIDForURL, formatBSSIDForDisplay, normalizeBSSIDForComparison } from '@/lib/bssid-utils';
 import { appendNewMarkers } from '@/lib/map-markers';
@@ -58,7 +59,6 @@ function HomeContent() {
     return tabParam === 'bssid' || tabParam === 'location' || tabParam === 'celltower' ? tabParam : 'bssid';
   });
   const [clickedLocation, setClickedLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-  const [isLocationSearching, setIsLocationSearching] = useState(false);
   const [selectedTowerParams, setSelectedTowerParams] = useState<{
     mcc: string;
     mnc: string;
@@ -526,9 +526,6 @@ function HomeContent() {
     }
   }, [updateUrl, isLoadingFromUrl]);
 
-  const handleLocationSearchStart = useCallback(() => setIsLocationSearching(true), []);
-  const handleLocationSearchEnd = useCallback(() => setIsLocationSearching(false), []);
-
   const handleLocationSearchResults = useCallback((results: BSSIDSearchResult[]) => {
     const newMarkers: MapMarker[] = results.map((result, index) => ({
       id: `loc-${result.bssid}-${Date.now()}-${index}`,
@@ -562,10 +559,14 @@ function HomeContent() {
       });
     }
     
-    // Stop the searching state
-    setIsLocationSearching(false);
     setClickedLocation(null);
   }, []);
+
+  const {
+    state: locationSearch,
+    search: searchLocation,
+    reset: resetLocationSearch
+  } = useLocationSearch(handleLocationSearchResults);
 
   const handleMarkerClick = useCallback((marker: MapMarker) => {
     setSelectedMarker(marker);
@@ -607,17 +608,20 @@ function HomeContent() {
     // Only handle map clicks when location search tab is active
     if (activeTab === 'location') {
       setClickedLocation({ latitude, longitude });
+      searchLocation(latitude, longitude);
     }
-  }, [activeTab]);
+  }, [activeTab, searchLocation]);
 
   const handleTabChange = useCallback((tab: 'bssid' | 'location' | 'celltower') => {
     setActiveTab(tab);
     updateUrl({ tab });
+    resetLocationSearch();
+    setClickedLocation(null);
     // Reset URL-loaded tower results flag when changing tabs
     if (tab !== 'celltower') {
       setHasUrlLoadedTowerResults(false);
     }
-  }, [updateUrl]);
+  }, [updateUrl, resetLocationSearch]);
 
   const handleClearAll = () => {
     // Track the clear all action before clearing
@@ -627,6 +631,8 @@ function HomeContent() {
     setSelectedMarker(null);
     setSearchHistory([]);
     setCellTowerSearchHistory([]);
+    resetLocationSearch();
+    setClickedLocation(null);
     // Close the mobile sheet since there's no content
     setShouldCloseSheet(true);
     // Reset URL-loaded tower results flag
@@ -836,16 +842,12 @@ function HomeContent() {
               onManualSearchResult={handleManualSearchResult}
               onSearchResults={handleMultiSearchResults}
               onSurroundingResults={handleSurroundingResults}
-              onLocationSearchResults={handleLocationSearchResults}
               onCellTowerSearchResults={handleCellTowerSearchResults}
               isLoadingFromUrl={isLoadingFromUrl}
               urlBssid={urlBssid}
               activeTab={activeTab}
               onTabChange={handleTabChange}
-              onLocationSearchStart={handleLocationSearchStart}
-              onLocationSearchEnd={handleLocationSearchEnd}
-              isLocationSearching={isLocationSearching}
-              clickedLocation={clickedLocation}
+              locationSearch={locationSearch}
               selectedTowerParams={selectedTowerParams}
               selectedNrTowerParams={selectedNrTowerParams}
               hasUrlLoadedTowerResults={hasUrlLoadedTowerResults}
@@ -1376,7 +1378,7 @@ function HomeContent() {
           />
           
           {/* Location search mode indicator */}
-          {activeTab === 'location' && !isLocationSearching && !clickedLocation && (
+          {activeTab === 'location' && !locationSearch.isSearching && !clickedLocation && (
             <div className="absolute top-20 left-1/2 transform -translate-x-1/2 z-20 pointer-events-none animate-fadeIn">
               <div className="glass-card rounded-lg px-4 py-2 flex items-center gap-2" style={{
                 background: 'var(--bg-secondary)',
@@ -1394,7 +1396,7 @@ function HomeContent() {
           )}
           
           {/* Location search loading indicator - Desktop only */}
-          {isLocationSearching && (
+          {locationSearch.isSearching && (
             <div className="hidden lg:block absolute top-20 left-1/2 transform -translate-x-1/2 z-20 pointer-events-none animate-fadeIn">
               <div className="glass-card rounded-lg px-4 py-2 flex items-center gap-2" style={{
                 background: 'var(--bg-secondary)',
@@ -1460,17 +1462,13 @@ function HomeContent() {
                 onManualSearchResult={handleManualSearchResult}
                 onSearchResults={handleMultiSearchResults}
                 onSurroundingResults={handleSurroundingResults}
-                onLocationSearchResults={handleLocationSearchResults}
               onCellTowerSearchResults={handleCellTowerSearchResults}
                 compact={true}
                 isLoadingFromUrl={isLoadingFromUrl}
                 urlBssid={urlBssid}
                 activeTab={activeTab}
                 onTabChange={handleTabChange}
-                onLocationSearchStart={() => setIsLocationSearching(true)}
-                onLocationSearchEnd={() => setIsLocationSearching(false)}
-                isLocationSearching={isLocationSearching}
-                clickedLocation={clickedLocation}
+                locationSearch={locationSearch}
                 selectedTowerParams={selectedTowerParams}
                 selectedNrTowerParams={selectedNrTowerParams}
                 hasUrlLoadedTowerResults={hasUrlLoadedTowerResults}
