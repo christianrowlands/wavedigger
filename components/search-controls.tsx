@@ -17,6 +17,7 @@ interface SearchControlsProps {
   onSearchResult: (result: BSSIDSearchResult) => void;
   onManualSearchResult?: (result: BSSIDSearchResult) => void;
   onSearchResults: (results: BSSIDSearchResult[]) => void;
+  onSurroundingResults?: (results: BSSIDSearchResult[]) => void;
   onLocationSearchResults?: (results: BSSIDSearchResult[]) => void;
   onCellTowerSearchResults?: (results: CellTowerSearchResult[]) => void;
   onNrCellTowerSearchResults?: (results: NrCellTowerSearchResult[], searchParams?: { mcc: number; mnc: number; tac: number; nci: string; returnAll: boolean }) => void;
@@ -42,6 +43,7 @@ export default function SearchControls({
   onSearchResult,
   onManualSearchResult,
   onSearchResults,
+  onSurroundingResults,
   onLocationSearchResults,
   onCellTowerSearchResults,
   onNrCellTowerSearchResults,
@@ -270,6 +272,7 @@ export default function SearchControls({
               onSearchResult={onSearchResult}
               onManualSearchResult={onManualSearchResult}
               onSearchResults={onSearchResults}
+              onSurroundingResults={onSurroundingResults}
               mobileToggle={toggleButton}
               isLoadingFromUrl={isLoadingFromUrl}
               urlBssid={urlBssid}
@@ -361,6 +364,7 @@ export default function SearchControls({
                 onSearchResult={onSearchResult}
                 onManualSearchResult={onManualSearchResult}
                 onSearchResults={onSearchResults}
+                onSurroundingResults={onSurroundingResults}
                 isLoadingFromUrl={isLoadingFromUrl}
                 urlBssid={urlBssid}
               />

@@ -17,7 +17,9 @@ import CopyButton from '@/components/copy-button';
 import { useShareUrl } from '@/hooks/use-share-url';
 import { useAnalytics } from '@/hooks/use-analytics';
 import { AnalyticsEvents } from '@/lib/analytics';
-import { formatBSSIDForURL, parseBSSIDFromURL, formatBSSIDForDisplay, normalizeBSSIDForComparison } from '@/lib/bssid-utils';
+import { formatBSSIDForURL, formatBSSIDForDisplay, normalizeBSSIDForComparison } from '@/lib/bssid-utils';
+import { appendNewMarkers } from '@/lib/map-markers';
+import { parseSharedSearch } from '@/lib/shared-search';
 import type { BSSIDSearchResult, MapMarker, CellTowerSearchResult, NrCellTowerSearchResult } from '@/types';
 import {
   formatCellTowerInfo,
@@ -40,14 +42,17 @@ const MapView = dynamic(() => import('@/components/map-view'), {
 
 function HomeContent() {
   const searchParams = useSearchParams();
+  // Only the URL the page was opened with is a shared link. Later URL changes
+  // come from updateUrl after a search and must not trigger that search again.
+  const [sharedSearch] = useState(() => parseSharedSearch(searchParams));
   const [markers, setMarkers] = useState<MapMarker[]>([]);
   const [selectedMarker, setSelectedMarker] = useState<MapMarker | null>(null);
   const [searchHistory, setSearchHistory] = useState<BSSIDSearchResult[]>([]);
   const [cellTowerSearchHistory, setCellTowerSearchHistory] = useState<BSSIDSearchResult[]>([]);
   const [isMultiMode, setIsMultiMode] = useState(() => searchParams.get('mode') === 'multi');
   const [flyToLocation, setFlyToLocation] = useState<{ longitude: number; latitude: number; zoom?: number } | null>(null);
-  const [isLoadingFromUrl, setIsLoadingFromUrl] = useState(false);
-  const [urlBssid, setUrlBssid] = useState<string | null>(null);
+  const [isLoadingFromUrl, setIsLoadingFromUrl] = useState(sharedSearch !== null);
+  const [urlBssid, setUrlBssid] = useState<string | null>(sharedSearch?.type === 'bssid' ? sharedSearch.bssid : null);
   const [activeTab, setActiveTab] = useState<'bssid' | 'location' | 'celltower'>(() => {
     const tabParam = searchParams.get('tab');
     return tabParam === 'bssid' || tabParam === 'location' || tabParam === 'celltower' ? tabParam : 'bssid';
@@ -66,12 +71,12 @@ function HomeContent() {
     tac: string;
     nci: string;
   } | null>(null);
-  const [cellTowerRadio, setCellTowerRadio] = useState<'lte' | 'nr'>('lte');
+  const [cellTowerRadio, setCellTowerRadio] = useState<'lte' | 'nr'>(sharedSearch?.type === 'nr' ? 'nr' : 'lte');
   const [shouldCloseSheet, setShouldCloseSheet] = useState(false);
   const [hasUrlLoadedTowerResults, setHasUrlLoadedTowerResults] = useState(false);
   
   const router = useRouter();
-  const hasProcessedUrl = useRef(false);
+  const hasLoadedSharedSearch = useRef(false);
   const { generateShareUrl } = useShareUrl();
   const { trackClearAllMarkers, logEvent } = useAnalytics();
 
@@ -237,6 +242,12 @@ function HomeContent() {
     // Call the regular handler with flyTo enabled for manual searches
     handleSearchResult(result, true);
   }, [handleSearchResult]);
+
+  // Neighbors of a searched BSSID: markers only, so the searched BSSID stays
+  // selected and the URL and history keep pointing at it.
+  const handleSurroundingResults = useCallback((results: BSSIDSearchResult[]) => {
+    setMarkers(prev => appendNewMarkers(prev, results));
+  }, []);
 
   const handleMultiSearchResults = useCallback((results: BSSIDSearchResult[]) => {
     const newMarkers: MapMarker[] = results.map((result, index) => ({
@@ -626,27 +637,11 @@ function HomeContent() {
 
   // Handle deep linking from URL parameters
   useEffect(() => {
-    if (hasProcessedUrl.current) return;
-    
-    const bssidParam = searchParams.get('bssid');
-    const latParam = searchParams.get('lat');
-    const lngParam = searchParams.get('lng');
-    const mccParam = searchParams.get('mcc');
-    const mncParam = searchParams.get('mnc');
-    const tacParam = searchParams.get('tac');
-    const cellIdParam = searchParams.get('cellId');
-    const nciParam = searchParams.get('nci');
-    const radioParam = searchParams.get('radio');
-    const returnAllParam = searchParams.get('returnAll');
+    if (!sharedSearch || hasLoadedSharedSearch.current) return;
+    hasLoadedSharedSearch.current = true;
 
-    // The tab and multi-BSSID mode are seeded from the URL when state is
-    // created, so only the searches that need a request are handled here.
-
-    // NR cell search from URL (radio=nr + nci) takes precedence over LTE.
-    if (radioParam === 'nr' && mccParam && mncParam && tacParam && nciParam && !hasProcessedUrl.current) {
-      hasProcessedUrl.current = true;
-      setIsLoadingFromUrl(true);
-      setCellTowerRadio('nr');
+    if (sharedSearch.type === 'nr') {
+      const { mcc, mnc, tac, nci, returnAll } = sharedSearch;
 
       const searchNrCell = async () => {
         try {
@@ -655,21 +650,21 @@ function HomeContent() {
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
               radio: 'nr',
-              mcc: parseInt(mccParam, 10),
-              mnc: parseInt(mncParam, 10),
-              tac: parseInt(tacParam, 10),
-              nci: nciParam,
-              returnAll: returnAllParam === 'true',
+              mcc: parseInt(mcc, 10),
+              mnc: parseInt(mnc, 10),
+              tac: parseInt(tac, 10),
+              nci,
+              returnAll,
             }),
           });
           const data = await response.json();
           if (response.ok && data.results) {
             handleNrCellTowerSearchResults(data.results, {
-              mcc: parseInt(mccParam, 10),
-              mnc: parseInt(mncParam, 10),
-              tac: parseInt(tacParam, 10),
-              nci: nciParam,
-              returnAll: returnAllParam === 'true',
+              mcc: parseInt(mcc, 10),
+              mnc: parseInt(mnc, 10),
+              tac: parseInt(tac, 10),
+              nci,
+              returnAll,
             });
             setActiveTab('celltower');
             setHasUrlLoadedTowerResults(true);
@@ -682,10 +677,8 @@ function HomeContent() {
       };
 
       searchNrCell();
-    } else if (mccParam && mncParam && tacParam && cellIdParam && !hasProcessedUrl.current) {
-      // Handle LTE cell tower search from URL
-      hasProcessedUrl.current = true;
-      setIsLoadingFromUrl(true);
+    } else if (sharedSearch.type === 'lte') {
+      const { mcc, mnc, tac, cellId, returnAll } = sharedSearch;
 
       const searchCellTower = async () => {
         try {
@@ -694,11 +687,11 @@ function HomeContent() {
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
               radio: 'lte',
-              mcc: mccParam,
-              mnc: mncParam,
-              tacId: tacParam,
-              cellId: cellIdParam,
-              returnAll: returnAllParam === 'true'
+              mcc,
+              mnc,
+              tacId: tac,
+              cellId,
+              returnAll
             })
           });
           const data = await response.json();
@@ -706,11 +699,11 @@ function HomeContent() {
           if (response.ok && data.results) {
             // Handle the cell tower results
             handleCellTowerSearchResults(data.results, {
-              mcc: parseInt(mccParam, 10),
-              mnc: parseInt(mncParam, 10),
-              tac: parseInt(tacParam, 10),
-              cellId: parseInt(cellIdParam, 10),
-              returnAll: returnAllParam === 'true'
+              mcc: parseInt(mcc, 10),
+              mnc: parseInt(mnc, 10),
+              tac: parseInt(tac, 10),
+              cellId: parseInt(cellId, 10),
+              returnAll
             });
 
             // Set tab to cell tower if not already set
@@ -726,14 +719,9 @@ function HomeContent() {
       };
       
       searchCellTower();
-    } else if (bssidParam && !hasProcessedUrl.current) {
-      hasProcessedUrl.current = true;
-      setIsLoadingFromUrl(true);
-      
-      // Parse BSSID from URL (handles both colon and hyphen formats)
-      const parsedBssid = parseBSSIDFromURL(bssidParam);
-      setUrlBssid(parsedBssid);
-      
+    } else {
+      const { bssid, lat: latParam, lng: lngParam } = sharedSearch;
+
       // Search for BSSID from URL
       const searchBssid = async () => {
         try {
@@ -742,7 +730,7 @@ function HomeContent() {
             headers: {
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ bssid: parsedBssid }),
+            body: JSON.stringify({ bssid }),
           });
           
           const data = await response.json();
@@ -782,7 +770,7 @@ function HomeContent() {
       
       searchBssid();
     }
-  }, [searchParams, handleManualSearchResult, handleCellTowerSearchResults, handleNrCellTowerSearchResults, logEvent]);
+  }, [sharedSearch, handleManualSearchResult, handleCellTowerSearchResults, handleNrCellTowerSearchResults, logEvent]);
 
   return (
     <div className="h-full flex flex-col gradient-mesh-vibrant mobile-no-overscroll" style={{ background: 'var(--bg-primary)', position: 'fixed', inset: 0 }}>
@@ -847,6 +835,7 @@ function HomeContent() {
               onSearchResult={(result) => handleSearchResult(result, false)}
               onManualSearchResult={handleManualSearchResult}
               onSearchResults={handleMultiSearchResults}
+              onSurroundingResults={handleSurroundingResults}
               onLocationSearchResults={handleLocationSearchResults}
               onCellTowerSearchResults={handleCellTowerSearchResults}
               isLoadingFromUrl={isLoadingFromUrl}
@@ -1470,6 +1459,7 @@ function HomeContent() {
                 onSearchResult={(result) => handleSearchResult(result, false)}
                 onManualSearchResult={handleManualSearchResult}
                 onSearchResults={handleMultiSearchResults}
+                onSurroundingResults={handleSurroundingResults}
                 onLocationSearchResults={handleLocationSearchResults}
               onCellTowerSearchResults={handleCellTowerSearchResults}
                 compact={true}

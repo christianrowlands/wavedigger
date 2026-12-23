@@ -13,6 +13,7 @@ interface BSSIDSearchProps {
   onSearchResult: (result: BSSIDSearchResult) => void;
   onManualSearchResult?: (result: BSSIDSearchResult) => void;
   onSearchResults?: (results: BSSIDSearchResult[]) => void;
+  onSurroundingResults?: (results: BSSIDSearchResult[]) => void;
   onSearchStart?: () => void;
   onSearchError?: (error: SearchError) => void;
   mobileToggle?: React.ReactNode;
@@ -24,6 +25,7 @@ export default function BSSIDSearch({
   onSearchResult, 
   onManualSearchResult,
   onSearchResults,
+  onSurroundingResults,
   onSearchStart,
   onSearchError,
   mobileToggle,
@@ -134,30 +136,16 @@ export default function BSSIDSearch({
           bssidOverride ? 'url' : 'manual'
         );
         
-        // When surrounding APs are included, handle the searched BSSID specially
-        if (includeSurrounding && !bssidOverride) {
-          // Find the result matching the BSSID that was searched
-          const searchedResult = data.results.find(
-            (result: BSSIDSearchResult) => 
-              normalizeBSSIDForComparison(result.bssid) === normalizeBSSIDForComparison(validation.normalized!)
-          );
-          
-          if (searchedResult && onManualSearchResult) {
-            // Add only the searched BSSID to history and fly to it
-            onManualSearchResult(searchedResult);
-            
-            // Add OTHER results as regular markers (no history, no fly-to)
-            const otherResults = data.results.filter(
-              (result: BSSIDSearchResult) => 
-                normalizeBSSIDForComparison(result.bssid) !== normalizeBSSIDForComparison(validation.normalized!)
-            );
-            
-            otherResults.forEach((result: BSSIDSearchResult) => {
-              onSearchResult(result);
-            });
-            
-            return; // Don't call onSearchResults to avoid conflicts
-          }
+        // The searched BSSID gets selected; its neighbors only become markers
+        const target = normalizeBSSIDForComparison(validation.normalized);
+        const searchedResult = data.results.find(
+          (result: BSSIDSearchResult) => normalizeBSSIDForComparison(result.bssid) === target
+        );
+
+        if (searchedResult && onManualSearchResult && onSurroundingResults) {
+          onManualSearchResult(searchedResult);
+          onSurroundingResults(data.results);
+          return;
         }
         
         // Only call onSearchResults if we didn't handle it above
