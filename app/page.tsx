@@ -781,7 +781,7 @@ function HomeContent() {
       }}>
         <div className="px-3 sm:px-6 lg:px-12 py-3 sm:py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 sm:gap-3 mr-4">
+            <div className="flex items-center gap-2 sm:gap-3 mr-2 sm:mr-4">
               <Image
                 src="/wavedigger-icon.svg"
                 alt=""
@@ -790,11 +790,11 @@ function HomeContent() {
                 preload
                 className="w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0"
               />
-              <h1 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
+              <h1 className="text-base min-[375px]:text-xl sm:text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
                 WaveDigger
               </h1>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-1 min-[375px]:gap-2 sm:gap-3">
               <AboutDialog />
               <ThemeToggle />
               <button

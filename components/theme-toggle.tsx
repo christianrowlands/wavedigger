@@ -116,7 +116,7 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={cycleTheme}
-      className="flex items-center gap-2 px-3 py-2 rounded-lg transition-all hover:scale-105"
+      className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-all hover:scale-105"
       style={{
         background: 'var(--bg-tertiary)',
         border: '1px solid var(--border-primary)',
@@ -126,7 +126,7 @@ export default function ThemeToggle() {
       aria-label={`Toggle theme, current: ${getLabel()}`}
     >
       {getIcon()}
-      <span className="text-sm font-medium">{getLabel()}</span>
+      <span className="hidden sm:inline text-sm font-medium">{getLabel()}</span>
     </button>
   );
 }
