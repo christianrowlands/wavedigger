@@ -154,7 +154,10 @@ export default function RootLayout({
         },
         "author": { "@id": "https://caskfive.com/#organization" },
         "publisher": { "@id": "https://caskfive.com/#organization" },
-        "sameAs": ["https://github.com/christianrowlands/wavedigger"],
+        "sameAs": [
+          "https://github.com/christianrowlands/wavedigger",
+          "https://www.wikidata.org/wiki/Q141858755"
+        ],
         "featureList": [
           "BSSID to location lookup",
           "Multiple BSSID search",
