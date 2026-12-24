@@ -108,6 +108,7 @@ export default function SearchControls({
       initialMnc={selectedNrTowerParams?.mnc || ''}
       initialTac={selectedNrTowerParams?.tac || ''}
       initialNci={selectedNrTowerParams?.nci || ''}
+      shouldStartCollapsed={hasUrlLoadedTowerResults}
     />
   );
   

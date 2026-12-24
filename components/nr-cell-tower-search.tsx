@@ -32,6 +32,7 @@ interface NrCellTowerSearchProps {
   initialMnc?: string;
   initialTac?: string;
   initialNci?: string;
+  shouldStartCollapsed?: boolean;
 }
 
 export default function NrCellTowerSearch({
@@ -42,6 +43,7 @@ export default function NrCellTowerSearch({
   initialMnc = '',
   initialTac = '',
   initialNci = '',
+  shouldStartCollapsed = false,
 }: NrCellTowerSearchProps) {
   const [mcc, setMcc] = useState(initialMcc);
   const [mnc, setMnc] = useState(initialMnc);
@@ -62,6 +64,7 @@ export default function NrCellTowerSearch({
     tac: initialTac,
     nci: initialNci
   });
+  const [hasAppliedUrlCollapse, setHasAppliedUrlCollapse] = useState(false);
 
   // Adopt new initial values (auto-populate from a shared URL) while rendering
   // rather than copying them into state from an effect.
@@ -81,6 +84,26 @@ export default function NrCellTowerSearch({
     if (initialMnc) setMnc(initialMnc);
     if (initialTac) setTac(initialTac);
     if (initialNci) setNci(initialNci);
+  }
+
+  // Start collapsed when a shared URL loaded the results, so the form does not
+  // cover the tower on phones. Applied once so that Edit can reopen the form.
+  if (
+    shouldStartCollapsed &&
+    compact &&
+    !hasAppliedUrlCollapse &&
+    initialMcc && initialMnc && initialTac && initialNci
+  ) {
+    setHasAppliedUrlCollapse(true);
+    setIsCollapsed(true);
+    const carrier = COMMON_CARRIERS.find(c => c.mcc === parseInt(initialMcc, 10) && c.mnc === parseInt(initialMnc, 10));
+    setLastSearchParams({
+      mcc: initialMcc,
+      mnc: initialMnc,
+      tac: initialTac,
+      nci: initialNci,
+      carrier: carrier?.name
+    });
   }
 
   const handleSearch = async () => {
