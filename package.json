@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@deck.gl/core": "^9.4.3",
+    "@deck.gl/core": "^10.0.0",
     "@deck.gl/layers": "^9.4.3",
     "@deck.gl/react": "^9.4.3",
     "@radix-ui/react-dialog": "^1.3.6",
